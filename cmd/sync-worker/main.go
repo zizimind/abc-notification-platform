@@ -15,6 +15,7 @@ func main() {
 	ctx, stop := runtimex.SignalContext()
 	defer stop()
 	cfg, _ := config.Load()
+	runtimex.StartDebug(cfg.DebugAddr)
 	shutdown, err := obs.Init(ctx, "sync-worker", cfg.OTelEndpoint)
 	if err == nil {
 		defer shutdown(ctx)

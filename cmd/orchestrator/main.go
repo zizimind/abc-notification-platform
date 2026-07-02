@@ -15,6 +15,7 @@ import (
 	"github.com/zeeshan/abc-notify/internal/messages"
 	"github.com/zeeshan/abc-notify/internal/obs"
 	orch "github.com/zeeshan/abc-notify/internal/orchestrator"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 type kafkaProducer struct{ w *kafka.Writer }
@@ -32,6 +33,7 @@ func main() {
 	defer stop()
 
 	cfg, _ := config.Load()
+	runtimex.StartDebug(cfg.DebugAddr)
 	if shutdown, err := obs.Init(ctx, "orchestrator", cfg.OTelEndpoint); err == nil {
 		defer shutdown(context.Background())
 	}

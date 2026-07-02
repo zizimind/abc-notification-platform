@@ -26,6 +26,9 @@ x-app: &app
     VAPID_PUBLIC: "${VAPID_PUBLIC:-}"
     VAPID_PRIVATE: "${VAPID_PRIVATE:-}"
     VAPID_SUBJECT: "mailto:demo@abc.net.au"
+    # pprof + /metrics on :6060 in every service (scraped by Prometheus; profiled
+    # via the observability overlay). Dev/staging only.
+    DEBUG_ADDR: ":6060"
   depends_on:
     postgres: {condition: service_healthy}
     redis: {condition: service_healthy}

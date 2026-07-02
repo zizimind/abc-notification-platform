@@ -1,0 +1,39 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  # Every Go service exposes Prometheus metrics on its debug port (:6060/metrics).
+  - job_name: services
+    static_configs:
+      - targets:
+          - iam-api:6060
+          - sync-worker:6060
+          - push-api:6060
+          - resolver:6060
+          - orchestrator:6060
+          - welcome:6060
+          - events-api:6060
+          - events-sink:6060
+          - dashboard-api:6060
+          - push-worker:6060
+          - email-worker:6060
+          - live-worker:6060
+          - mobile-worker:6060
+          - sms-worker:6060
+    relabel_configs:
+      # Use the hostname (service name) as the `instance` label for readable dashboards.
+      - source_labels: [__address__]
+        regex: '([^:]+):.*'
+        target_label: instance
+        replacement: '$1'
+
+  # Per-container CPU / memory / network from cAdvisor.
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # Prometheus itself.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

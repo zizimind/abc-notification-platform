@@ -66,3 +66,26 @@ web: ## Serve the sign-up SPA at http://localhost:5173
 
 web-admin: ## Serve the admin publisher at http://localhost:5174
 	@cd web/admin && python3 -m http.server 5174
+
+## ---------------------------------------------------------------- observability (dev)
+OBS := docker compose -f docker-compose.yml -f docker-compose.observability.yml
+PPROF_PORT ?= 6064   # default: orchestrator (see docs/OBSERVABILITY.md for the port map)
+
+observe: ## Start the stack + cAdvisor/Prometheus/Grafana + pprof ports (dev profiling)
+	@$(OBS) --profile app up -d --wait
+	@echo "  Grafana   http://localhost:3000   (anonymous admin)"
+	@echo "  Prometheus http://localhost:9090"
+	@echo "  cAdvisor  http://localhost:8089"
+	@echo "  pprof     http://localhost:60xx/debug/pprof/  (see docs/OBSERVABILITY.md)"
+
+observe-down: ## Stop the observability overlay (and app stack)
+	@$(OBS) --profile app down
+
+heap: ## Interactive heap profile (make heap PPROF_PORT=6064)
+	@go tool pprof -http=: "http://localhost:$(PPROF_PORT)/debug/pprof/heap"
+
+cpu: ## 30s CPU profile (make cpu PPROF_PORT=6064)
+	@go tool pprof -http=: "http://localhost:$(PPROF_PORT)/debug/pprof/profile?seconds=30"
+
+goroutines: ## Dump goroutine stacks (make goroutines PPROF_PORT=6064)
+	@curl -s "http://localhost:$(PPROF_PORT)/debug/pprof/goroutine?debug=2" | head -80

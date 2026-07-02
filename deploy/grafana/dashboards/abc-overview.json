@@ -1,0 +1,59 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "schemaVersion": 39,
+  "title": "ABC Notification — Runtime & Containers",
+  "tags": ["abc", "runtime"],
+  "time": {"from": "now-15m", "to": "now"},
+  "refresh": "10s",
+  "templating": {"list": []},
+  "panels": [
+    {
+      "type": "row", "title": "Go runtime (per service)",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0}
+    },
+    {
+      "type": "timeseries", "title": "Heap in use",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 1},
+      "targets": [{"expr": "go_memstats_heap_inuse_bytes", "legendFormat": "{{instance}}", "refId": "A"}]
+    },
+    {
+      "type": "timeseries", "title": "Goroutines",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 1},
+      "targets": [{"expr": "go_goroutines", "legendFormat": "{{instance}}", "refId": "A"}]
+    },
+    {
+      "type": "timeseries", "title": "CPU (process, cores)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 9},
+      "targets": [{"expr": "rate(process_cpu_seconds_total[1m])", "legendFormat": "{{instance}}", "refId": "A"}]
+    },
+    {
+      "type": "timeseries", "title": "GC pause (p99, last)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 9},
+      "targets": [{"expr": "go_gc_duration_seconds{quantile=\"1\"}", "legendFormat": "{{instance}}", "refId": "A"}]
+    },
+    {
+      "type": "row", "title": "Containers (cAdvisor)",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 17}
+    },
+    {
+      "type": "timeseries", "title": "Container memory (working set)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 18},
+      "targets": [{"expr": "sum by (name) (container_memory_working_set_bytes{name=~\"notification-.*\"})", "legendFormat": "{{name}}", "refId": "A"}]
+    },
+    {
+      "type": "timeseries", "title": "Container CPU (cores)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 18},
+      "targets": [{"expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"notification-.*\"}[1m]))", "legendFormat": "{{name}}", "refId": "A"}]
+    }
+  ]
+}

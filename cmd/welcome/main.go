@@ -12,6 +12,7 @@ import (
 	"github.com/zeeshan/abc-notify/internal/config"
 	"github.com/zeeshan/abc-notify/internal/messages"
 	"github.com/zeeshan/abc-notify/internal/obs"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 	"github.com/zeeshan/abc-notify/internal/welcome"
 )
 
@@ -33,6 +34,7 @@ func main() {
 	defer stop()
 
 	cfg, _ := config.Load()
+	runtimex.StartDebug(cfg.DebugAddr)
 	if shutdown, err := obs.Init(ctx, "welcome", cfg.OTelEndpoint); err == nil {
 		defer shutdown(context.Background())
 	}

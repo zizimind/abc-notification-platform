@@ -12,6 +12,7 @@ func main() {
 	ctx, stop := runtimex.SignalContext()
 	defer stop()
 	cfg, _ := config.Load()
+	runtimex.StartDebug(cfg.DebugAddr)
 	if shutdown, err := obs.Init(ctx, "dashboard-api", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)
 	}

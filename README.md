@@ -122,6 +122,16 @@ Run a single service against the running stack with `go run ./cmd/<service>` (ho
 to `localhost` ports). Configuration is entirely environment-driven — see
 [`internal/config`](internal/config/config.go).
 
+**Profiling & dashboards** (heap / CPU / goroutines + per-container CPU/mem):
+
+```bash
+make observe                 # stack + cAdvisor + Prometheus + Grafana
+make heap PPROF_PORT=6064    # interactive heap profile (orchestrator)
+```
+
+Grafana http://localhost:3000 · Prometheus http://localhost:9090 · cAdvisor http://localhost:8089 ·
+Traces (Jaeger) http://localhost:16686. Full guide: [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md).
+
 ## Repository layout
 
 ```

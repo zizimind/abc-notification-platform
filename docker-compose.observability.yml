@@ -1,0 +1,61 @@
+# Opt-in developer observability overlay.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.observability.yml --profile app up -d
+#   # or simply:  make observe
+#
+# Adds:
+#   • cAdvisor   :8089  — per-container CPU / memory / network
+#   • Prometheus :9090  — scrapes every service's /metrics (:6060) + cAdvisor
+#   • Grafana    :3000  — dashboards (anonymous admin, no login)
+# and maps each service's pprof/metrics port (:6060) to a distinct host port
+# (6060–6073) so `go tool pprof http://localhost:60xx/debug/pprof/heap` works.
+
+services:
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    profiles: ["app"]
+    privileged: true
+    ports: ["8089:8080"]
+    volumes:
+      - "/:/rootfs:ro"
+      - "/var/run:/var/run:ro"
+      - "/sys:/sys:ro"
+      - "/var/lib/docker/:/var/lib/docker:ro"
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    profiles: ["app"]
+    volumes:
+      - "./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    profiles: ["app"]
+    depends_on: [prometheus]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_ADMIN_PASSWORD: "admin"
+    volumes:
+      - "./deploy/grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro"
+      - "./deploy/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro"
+      - "./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro"
+    ports: ["3000:3000"]
+
+  # --- expose each service's pprof/metrics port to the host for `go tool pprof` ---
+  iam-api:       {ports: ["6060:6060"]}
+  sync-worker:   {ports: ["6061:6060"]}
+  push-api:      {ports: ["6062:6060"]}
+  resolver:      {ports: ["6063:6060"]}
+  orchestrator:  {ports: ["6064:6060"]}
+  welcome:       {ports: ["6065:6060"]}
+  events-api:    {ports: ["6066:6060"]}
+  events-sink:   {ports: ["6067:6060"]}
+  dashboard-api: {ports: ["6068:6060"]}
+  push-worker:   {ports: ["6069:6060"]}
+  email-worker:  {ports: ["6070:6060"]}
+  live-worker:   {ports: ["6071:6060"]}
+  mobile-worker: {ports: ["6072:6060"]}
+  sms-worker:    {ports: ["6073:6060"]}

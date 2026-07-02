@@ -22,6 +22,10 @@ type Config struct {
 	MailFrom      string
 	EventsBaseURL string
 	EgressQPS     map[string]int
+
+	// DebugAddr, when set (e.g. ":6060"), starts a pprof + /metrics server for
+	// heap/CPU/goroutine profiling and Prometheus scraping. Empty disables it.
+	DebugAddr string
 }
 
 func env(k, def string) string {
@@ -64,6 +68,8 @@ func Load() (*Config, error) {
 			"mobile": envInt("EGRESS_QPS_MOBILE", 1000),
 			"sms":    envInt("EGRESS_QPS_SMS", 100),
 		},
+
+		DebugAddr: env("DEBUG_ADDR", ""),
 	}, nil
 }
 

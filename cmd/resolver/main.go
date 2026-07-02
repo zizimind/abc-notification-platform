@@ -14,6 +14,7 @@ import (
 	"github.com/zeeshan/abc-notify/internal/messages"
 	"github.com/zeeshan/abc-notify/internal/obs"
 	"github.com/zeeshan/abc-notify/internal/resolver"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 // kafkaSink adapts a kafka.Writer to resolver.BatchSink.
@@ -38,6 +39,7 @@ func main() {
 	defer stop()
 
 	cfg, _ := config.Load()
+	runtimex.StartDebug(cfg.DebugAddr)
 	shutdown, err := obs.Init(ctx, "resolver", cfg.OTelEndpoint)
 	if err == nil {
 		defer shutdown(context.Background())
