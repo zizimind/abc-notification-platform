@@ -1,0 +1,13 @@
+<clickhouse>
+  <!-- POC only: allow the `default` user (no password) to connect from any
+       network so in-cluster services and host-side tools/tests can reach
+       ClickHouse over 9000. The stock image restricts `default` to localhost,
+       which rejects connections coming in via the Docker gateway IP. -->
+  <users>
+    <default>
+      <networks>
+        <ip>::/0</ip>
+      </networks>
+    </default>
+  </users>
+</clickhouse>

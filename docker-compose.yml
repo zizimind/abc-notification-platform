@@ -14,7 +14,9 @@ services:
   clickhouse:
     image: clickhouse/clickhouse-server:24.3
     ports: ["8123:8123", "9000:9000"]
-    volumes: ["./data/ch-data:/var/lib/clickhouse"]
+    volumes:
+      - "./data/ch-data:/var/lib/clickhouse"
+      - "./deploy/clickhouse-users.xml:/etc/clickhouse-server/users.d/zzz-allow-default.xml:ro"
   kafka:
     image: apache/kafka:3.7.0
     ports: ["9092:9092"]
