@@ -14,6 +14,7 @@
     "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
     "transforms.outbox.table.field.event.key": "aggregate_id",
     "transforms.outbox.table.field.event.payload": "payload",
+    "transforms.outbox.table.expand.json.payload": "true",
     "transforms.outbox.route.by.field": "event_type",
     "transforms.outbox.route.topic.replacement": "user.events",
     "value.converter": "org.apache.kafka.connect.json.JsonConverter",
