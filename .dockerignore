@@ -1,0 +1,11 @@
+.git
+data
+docs
+web
+test/k6
+*.md
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore

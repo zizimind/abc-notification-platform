@@ -29,9 +29,12 @@ func main() {
 	evWriter := &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "notification.events", AllowAutoTopicCreation: true}
 	dlq := &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "notif.live.dlq", AllowAutoTopicCreation: true}
 	w := &deliver.Worker{
-		Sender:     deliver.NewLive(hub),
-		Shaper:     egress.NewShaper(ratelimit.NewLimiter(rdb), "live", cfg.QPS("live")),
-		Emit:       func(c context.Context, e messages.NotificationEvent) error { b, _ := e.Marshal(); return evWriter.WriteMessages(c, kafka.Message{Key: []byte(e.NID), Value: b}) },
+		Sender: deliver.NewLive(hub),
+		Shaper: egress.NewShaper(ratelimit.NewLimiter(rdb), "live", cfg.QPS("live")),
+		Emit: func(c context.Context, e messages.NotificationEvent) error {
+			b, _ := e.Marshal()
+			return evWriter.WriteMessages(c, kafka.Message{Key: []byte(e.NID), Value: b})
+		},
 		DLQ:        func(c context.Context, b []byte) error { return dlq.WriteMessages(c, kafka.Message{Value: b}) },
 		MaxRetries: 0, // live is best-effort; offline is permanent
 	}

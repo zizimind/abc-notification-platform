@@ -140,7 +140,9 @@ type redisDedup struct {
 	ttl time.Duration
 }
 
-func NewRedisDedup(rdb *redis.Client, ttl time.Duration) Dedup { return &redisDedup{rdb: rdb, ttl: ttl} }
+func NewRedisDedup(rdb *redis.Client, ttl time.Duration) Dedup {
+	return &redisDedup{rdb: rdb, ttl: ttl}
+}
 
 func (r *redisDedup) FirstSeen(ctx context.Context, campaignID, userID int64) (bool, error) {
 	key := fmt.Sprintf("dedup:%d:%d", campaignID, userID)

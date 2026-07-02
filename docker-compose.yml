@@ -1,4 +1,39 @@
+# ABC Notification Platform — full local stack.
+#
+#   docker compose up -d                    # infrastructure only (Postgres, Kafka, …)
+#   docker compose --profile app up -d      # infrastructure + all 14 application services
+#
+# The one-command demo (`make demo`) wraps the second form and runs migrations,
+# registers the CDC connector, and seeds demo data. See README.md.
+
+# ---- shared application config (all 14 Go services run the same image) --------
+x-app: &app
+  image: abc-notify:latest
+  build:
+    context: .
+  restart: unless-stopped
+  profiles: ["app"]
+  environment: &app-env
+    POSTGRES_DSN: "postgres://abc:abc@postgres:5432/notify?sslmode=disable"
+    REDIS_ADDR: "redis:6379"
+    KAFKA_BROKER: "kafka:29092"
+    CLICKHOUSE_DSN: "clickhouse://clickhouse:9000/default"
+    OTEL_ENDPOINT: "otel-collector:4318"
+    SMTP_ADDR: "mailhog:1025"
+    MAIL_FROM: "notify@abc.net.au"
+    # Browser-facing base URL for email tracking pixels/links (events-api is host-mapped).
+    EVENTS_BASE_URL: "http://localhost:8085"
+    VAPID_PUBLIC: "${VAPID_PUBLIC:-}"
+    VAPID_PRIVATE: "${VAPID_PRIVATE:-}"
+    VAPID_SUBJECT: "mailto:demo@abc.net.au"
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    kafka: {condition: service_healthy}
+    clickhouse: {condition: service_healthy}
+
 services:
+  # ============================ infrastructure ============================
   postgres:
     image: postgres:16
     environment:
@@ -8,25 +43,44 @@ services:
     command: ["postgres", "-c", "wal_level=logical"]   # required for Debezium CDC
     ports: ["5432:5432"]
     volumes: ["./data/pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U abc -d notify"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   redis:
     image: redis:7
     ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports: ["1025:1025", "8025:8025"]   # 1025 SMTP, 8025 web/API
+
   clickhouse:
     image: clickhouse/clickhouse-server:24.3
     ports: ["8123:8123", "9000:9000"]
     volumes:
       - "./data/ch-data:/var/lib/clickhouse"
       - "./deploy/clickhouse-users.xml:/etc/clickhouse-server/users.d/zzz-allow-default.xml:ro"
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "-q", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   kafka:
     image: apache/kafka:3.7.0
     ports: ["9092:9092"]
     environment:
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: "broker,controller"
-      # INTERNAL (kafka:29092) for in-network clients (Connect); EXTERNAL (localhost:9092) for host-run Go services.
+      # INTERNAL (kafka:29092) for in-network clients (Connect, app services); EXTERNAL (localhost:9092) for host-run Go services.
       KAFKA_LISTENERS: "CONTROLLER://:9093,INTERNAL://:29092,EXTERNAL://:9092"
       KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9092"
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT"
@@ -37,9 +91,18 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
   connect:
     image: debezium/connect:2.6
-    depends_on: [kafka, postgres]
+    depends_on:
+      kafka: {condition: service_healthy}
+      postgres: {condition: service_healthy}
     environment:
       BOOTSTRAP_SERVERS: "kafka:29092"
       GROUP_ID: "1"
@@ -47,12 +110,47 @@ services:
       OFFSET_STORAGE_TOPIC: "connect_offsets"
       STATUS_STORAGE_TOPIC: "connect_statuses"
     ports: ["8083:8083"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf localhost:8083/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
   jaeger:
     image: jaegertracing/all-in-one:1.57
     ports: ["16686:16686", "4317:4317"]
+
   otel-collector:
     image: otel/opentelemetry-collector:0.101.0
     command: ["--config=/etc/otel/config.yaml"]
     volumes: ["./deploy/otel-collector.yaml:/etc/otel/config.yaml"]
     depends_on: [jaeger]
     ports: ["4318:4318"]
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui:v5.17.14
+    profiles: ["app"]
+    environment:
+      SWAGGER_JSON: /spec/openapi.yaml
+    volumes: ["./api/openapi.yaml:/spec/openapi.yaml:ro"]
+    ports: ["8088:8080"]
+
+  # ============================ application (profile: app) ============================
+  # --- Slice 1: Identity & Ingest ---
+  iam-api:      {<<: *app, command: ["iam-api"],      ports: ["8080:8080"]}
+  sync-worker:  {<<: *app, command: ["sync-worker"]}
+  # --- Slice 2: Publish, Resolve & Fan-out ---
+  push-api:     {<<: *app, command: ["push-api"],     ports: ["8081:8081"]}
+  resolver:     {<<: *app, command: ["resolver"]}
+  orchestrator: {<<: *app, command: ["orchestrator"]}
+  welcome:      {<<: *app, command: ["welcome"]}
+  # --- Slice 3: Deliver & Measure ---
+  events-api:     {<<: *app, command: ["events-api"],     ports: ["8085:8085"]}
+  events-sink:    {<<: *app, command: ["events-sink"]}
+  dashboard-api:  {<<: *app, command: ["dashboard-api"],  ports: ["8090:8090"]}
+  push-worker:    {<<: *app, command: ["push-worker"]}
+  email-worker:   {<<: *app, command: ["email-worker"]}
+  live-worker:    {<<: *app, command: ["live-worker"],    ports: ["8082:8082"]}
+  mobile-worker:  {<<: *app, command: ["mobile-worker"]}
+  sms-worker:     {<<: *app, command: ["sms-worker"]}

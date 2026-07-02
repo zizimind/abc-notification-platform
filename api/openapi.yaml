@@ -1,0 +1,260 @@
+openapi: 3.0.3
+info:
+  title: ABC Notification Platform API
+  version: "1.0.0"
+  description: |
+    Public HTTP surface of the ABC multi-channel notification platform.
+
+    The system is composed of independent services, each on its own port. Pick the
+    matching server from the dropdown before trying an operation:
+
+    | Service        | Port | Operations                                   |
+    |----------------|------|----------------------------------------------|
+    | IAM API        | 8080 | signup, Web Push registration                |
+    | Push API       | 8081 | create / get campaigns (broadcasts)          |
+    | Events API     | 8085 | engagement ingest (open / click)             |
+    | Dashboard API  | 8090 | live engagement funnel (SSE)                 |
+    | Live worker    | 8082 | in-page live-feed stream (SSE)               |
+
+    Every service also exposes `GET /healthz` and `GET /metrics` (Prometheus).
+  contact:
+    name: ABC Notification demo
+
+servers:
+  - url: http://localhost:8080
+    description: IAM API (signup, push registration)
+  - url: http://localhost:8081
+    description: Push API (campaigns)
+  - url: http://localhost:8085
+    description: Events API (engagement)
+  - url: http://localhost:8090
+    description: Dashboard API (funnel SSE)
+  - url: http://localhost:8082
+    description: Live worker (live-feed SSE)
+
+tags:
+  - name: Identity
+    description: User signup and Web Push subscription (IAM API · :8080)
+  - name: Campaigns
+    description: Publish and inspect broadcast campaigns (Push API · :8081)
+  - name: Engagement
+    description: Open / click ingestion (Events API · :8085)
+  - name: Realtime
+    description: Server-sent event streams (Dashboard :8090, Live :8082)
+
+paths:
+  /v1/signup:
+    post:
+      tags: [Identity]
+      summary: Register a new user
+      description: Creates a user and transactionally emits a `user.created` event (outbox → CDC). Rate limited to 5/min/IP. Send an `Idempotency-Key` header to make retries safe.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SignupRequest'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/UserIdResponse'}}}}
+        '400': {description: Invalid request}
+        '409': {description: Email already exists}
+        '429': {description: Rate limit exceeded, headers: {Retry-After: {schema: {type: integer}}}}
+
+  /v1/push/subscribe:
+    post:
+      tags: [Identity]
+      summary: Register a Web Push subscription
+      description: Persists a browser Web Push subscription so the user can receive real OS notifications. Idempotent per (user, endpoint).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PushSubscribeRequest'}
+      responses:
+        '204': {description: Subscription stored}
+        '400': {description: Invalid request}
+
+  /v1/push/vapid-public-key:
+    get:
+      tags: [Identity]
+      summary: Fetch the VAPID public key
+      description: The browser needs this key to create a Web Push subscription.
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {key: {type: string}}}}}}
+
+  /v1/campaigns:
+    post:
+      tags: [Campaigns]
+      summary: Publish a broadcast campaign
+      description: |
+        Validates a structured audience segment against a field whitelist, persists
+        the campaign, and emits `campaign.created`. The resolver then streams the
+        matching audience from ClickHouse and the orchestrator fans out per-channel
+        messages. Rate limited to 30/min/IP; `Idempotency-Key` recommended.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CampaignRequest'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/CampaignIdResponse'}}}}
+        '202': {description: Persisted but event publish pending (retryable)}
+        '400': {description: Invalid segment or request}
+        '429': {description: Rate limit exceeded}
+
+  /v1/campaigns/{id}:
+    get:
+      tags: [Campaigns]
+      summary: Get campaign status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CampaignStatus'}}}}
+        '404': {description: Not found}
+
+  /v1/events:
+    post:
+      tags: [Engagement]
+      summary: Record an engagement event
+      description: Ingests an `opened` or `clicked` event (e.g. from a Service Worker notification click) keyed by notification id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EngagementEvent'}
+      responses:
+        '204': {description: Recorded}
+        '400': {description: Malformed notification id}
+
+  /v1/events/pixel:
+    get:
+      tags: [Engagement]
+      summary: Email open-tracking pixel
+      description: Returns a 1×1 GIF and records an `opened` event. Embedded in delivery emails.
+      parameters:
+        - {name: nid, in: query, required: true, schema: {type: string}, example: "42:1001:email"}
+      responses:
+        '200': {description: 1×1 GIF, content: {image/gif: {}}}
+
+  /v1/events/click:
+    get:
+      tags: [Engagement]
+      summary: Email click-tracking redirect
+      description: Records a `clicked` event and 302-redirects to the target URL.
+      parameters:
+        - {name: nid, in: query, required: true, schema: {type: string}, example: "42:1001:email"}
+        - {name: url, in: query, required: true, schema: {type: string, format: uri}}
+      responses:
+        '302': {description: Redirect to target URL}
+
+  /v1/dashboard/stream:
+    get:
+      tags: [Realtime]
+      summary: Live engagement funnel (SSE)
+      description: |
+        `text/event-stream` that emits the campaign funnel (`sent → delivered →
+        opened → clicked`) once per second. **Server: Dashboard API :8090.**
+      parameters:
+        - {name: campaign_id, in: query, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: 'data: {"sent":1482,"delivered":488,"opened":206,"clicked":12}'
+
+  /v1/live/stream:
+    get:
+      tags: [Realtime]
+      summary: In-page live notification feed (SSE)
+      description: '`text/event-stream` that pushes live-channel notifications to a connected browser for a user. **Server: Live worker :8082.**'
+      parameters:
+        - {name: user_id, in: query, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
+
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: {type: string}
+      description: Replays return the original response instead of re-processing.
+
+  schemas:
+    SignupRequest:
+      type: object
+      required: [email, password, country]
+      properties:
+        email: {type: string, format: email, example: "guest@abc.net.au"}
+        password: {type: string, format: password, example: "s3cret"}
+        country: {type: string, example: "AU"}
+        locale: {type: string, example: "en-AU"}
+        app_version: {type: string, example: "4.3.0"}
+        products: {type: array, items: {type: string}, example: ["iview", "news"]}
+        device_token: {type: string, description: Legacy placeholder; real Web Push uses /v1/push/subscribe}
+
+    UserIdResponse:
+      type: object
+      properties: {user_id: {type: integer, format: int64, example: 1024}}
+
+    PushSubscribeRequest:
+      type: object
+      required: [user_id, subscription]
+      properties:
+        user_id: {type: integer, format: int64}
+        subscription:
+          type: object
+          description: The browser PushSubscription JSON.
+          properties:
+            endpoint: {type: string, format: uri}
+            keys: {type: object, properties: {p256dh: {type: string}, auth: {type: string}}}
+
+    CampaignRequest:
+      type: object
+      required: [product, title, channels, segment]
+      properties:
+        product: {type: string, example: "iview"}
+        title: {type: string, example: "New episode: Bluey S3E12"}
+        priority: {type: string, enum: [normal, high], default: normal, description: "'high' bypasses quiet hours"}
+        channels: {type: array, items: {type: string, enum: [push, live, email, mobile, sms]}, example: ["push", "live", "email"]}
+        segment:
+          $ref: '#/components/schemas/Segment'
+
+    Segment:
+      type: object
+      description: |
+        Recursive audience predicate. A leaf is `{field, op, value}`; combinators are
+        `{and: [...]}` / `{or: [...]}` nested arbitrarily. Allowed fields: `product`
+        (has), `country` (in,=), `app_version` (>=,>,=), `last_active_days` (<,<=),
+        `engagement` (>,>=). Values are always bound as SQL parameters.
+      example:
+        and:
+          - {field: product, op: has, value: iview}
+          - {field: country, op: in, value: [AU, NZ]}
+          - {field: app_version, op: ">=", value: "4.2"}
+
+    CampaignIdResponse:
+      type: object
+      properties: {campaign_id: {type: integer, format: int64, example: 77}}
+
+    CampaignStatus:
+      type: object
+      properties:
+        campaign_id: {type: integer, format: int64}
+        status: {type: string, enum: [pending, resolving, resolved, failed]}
+
+    EngagementEvent:
+      type: object
+      required: [nid, type]
+      properties:
+        nid: {type: string, description: "Notification id: {campaign}:{user}:{channel}", example: "42:1001:push"}
+        type: {type: string, enum: [opened, clicked]}

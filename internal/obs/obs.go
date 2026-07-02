@@ -16,7 +16,7 @@ import (
 
 var logger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-func Logger() *slog.Logger        { return logger }
+func Logger() *slog.Logger         { return logger }
 func MetricsHandler() http.Handler { return promhttp.Handler() }
 
 func Init(ctx context.Context, serviceName, endpoint string) (func(context.Context) error, error) {
