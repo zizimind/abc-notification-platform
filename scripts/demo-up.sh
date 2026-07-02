@@ -17,15 +17,26 @@ if [ ! -f .env ] || ! grep -q '^VAPID_PUBLIC=' .env 2>/dev/null; then
   docker compose run --rm --no-deps --entrypoint /usr/local/bin/vapid-keygen iam-api >> .env
 fi
 
-echo "==> [2/6] Starting stack (infrastructure + 14 services)…"
-docker compose --profile app up -d --wait
+# Start INFRASTRUCTURE first (not the app services). Topics and the CDC connector
+# must exist before the consumers start, otherwise a consumer that boots against a
+# not-yet-created topic can stall. We create them, then start the app tier.
+echo "==> [2/6] Starting infrastructure…"
+docker compose up -d --wait
 
-echo "==> [3/6] Applying database migrations…"
+echo "==> [3/6] Applying migrations + creating Kafka topics…"
 for f in 0001_init 0002_campaigns 0003_devices_push_uniq; do
   docker compose exec -T postgres psql -v ON_ERROR_STOP=0 -U abc -d notify < "migrations/${f}.up.sql" >/dev/null 2>&1 || true
 done
 for f in clickhouse_users clickhouse_notification_events; do
   docker compose exec -T clickhouse clickhouse-client --multiquery < "migrations/${f}.sql" >/dev/null 2>&1 || true
+done
+TOPICS="campaign.created notifications notifications.dlq \
+        notif.push notif.live notif.email notif.mobile notif.sms \
+        notif.push.dlq notif.live.dlq notif.email.dlq notif.mobile.dlq notif.sms.dlq \
+        notification.events notification.events.dlq"
+for t in $TOPICS; do
+  docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
+    --create --if-not-exists --topic "$t" --partitions 1 --replication-factor 1 >/dev/null 2>&1 || true
 done
 
 echo "==> [4/6] Registering Debezium CDC connector…"
@@ -36,7 +47,8 @@ else
   echo "    connector already present (or Connect still warming up)"
 fi
 
-echo "==> [5/6] Seeding ${SEED_USERS} demo users into ClickHouse…"
+echo "==> [5/6] Starting application tier + seeding ${SEED_USERS} users…"
+docker compose --profile app up -d --wait
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/seed iam-api --users "${SEED_USERS}" >/dev/null 2>&1 || \
   echo "    (seed skipped — run 'make seed' manually if needed)"
 

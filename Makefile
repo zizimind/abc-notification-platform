@@ -58,7 +58,7 @@ seed: ## Seed N users into ClickHouse (make seed USERS=1000000)
 publish: ## Publish a demo broadcast campaign via the Push API
 	@curl -s -X POST localhost:8081/v1/campaigns \
 	  -H 'Content-Type: application/json' -H "Idempotency-Key: demo-$$RANDOM" \
-	  -d '{"product":"iview","title":"New episode: Bluey S3","channels":["push","live","email"],"priority":"normal","segment":{"and":[{"field":"product","op":"has","value":"iview"},{"field":"country","op":"in","value":["AU"]},{"field":"engagement","op":">","value":0}]}}' \
+	  -d '{"product":"iview","title":"New episode: Bluey S3","channels":["push","live","email"],"priority":"normal","segment":{"and":[{"field":"product","op":"has","value":"iview"},{"field":"country","op":"in","value":["AU"]},{"field":"app_version","op":"=","value":"4.3"}]}}' \
 	  && echo
 
 web: ## Serve the sign-up SPA at http://localhost:5173
