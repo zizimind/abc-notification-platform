@@ -14,6 +14,14 @@ type Config struct {
 
 	OrchestratorConcurrency int
 	SchedulerBuckets        int
+
+	VAPIDPublic   string
+	VAPIDPrivate  string
+	VAPIDSubject  string
+	SMTPAddr      string
+	MailFrom      string
+	EventsBaseURL string
+	EgressQPS     map[string]int
 }
 
 func env(k, def string) string {
@@ -42,5 +50,26 @@ func Load() (*Config, error) {
 
 		OrchestratorConcurrency: envInt("ORCH_CONCURRENCY", 32),
 		SchedulerBuckets:        envInt("SCHEDULER_BUCKETS", 64),
+
+		VAPIDPublic:   env("VAPID_PUBLIC", ""),
+		VAPIDPrivate:  env("VAPID_PRIVATE", ""),
+		VAPIDSubject:  env("VAPID_SUBJECT", "mailto:demo@abc.net.au"),
+		SMTPAddr:      env("SMTP_ADDR", "localhost:1025"),
+		MailFrom:      env("MAIL_FROM", "notify@abc.net.au"),
+		EventsBaseURL: env("EVENTS_BASE_URL", "http://localhost:8085"),
+		EgressQPS: map[string]int{
+			"push":   envInt("EGRESS_QPS_PUSH", 1000),
+			"live":   envInt("EGRESS_QPS_LIVE", 5000),
+			"email":  envInt("EGRESS_QPS_EMAIL", 200),
+			"mobile": envInt("EGRESS_QPS_MOBILE", 1000),
+			"sms":    envInt("EGRESS_QPS_SMS", 100),
+		},
 	}, nil
+}
+
+func (c *Config) QPS(channel string) int {
+	if v, ok := c.EgressQPS[channel]; ok {
+		return v
+	}
+	return 1000
 }
