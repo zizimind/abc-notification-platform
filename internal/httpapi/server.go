@@ -13,9 +13,10 @@ import (
 )
 
 type Deps struct {
-	Store   *store.Store
-	Redis   *redis.Client
-	Limiter *ratelimit.Limiter
+	Store       *store.Store
+	Redis       *redis.Client
+	Limiter     *ratelimit.Limiter
+	VAPIDPublic string
 }
 
 func NewServer(d Deps) http.Handler {
@@ -38,5 +39,7 @@ func NewServer(d Deps) http.Handler {
 
 	idem := idempotency.Middleware(d.Redis, 10*time.Minute)
 	r.With(idem).Post("/v1/signup", signupHandler(d))
+	r.Post("/v1/push/subscribe", pushSubscribeHandler(d))
+	r.Get("/v1/push/vapid-public-key", vapidPublicKeyHandler(d))
 	return r
 }

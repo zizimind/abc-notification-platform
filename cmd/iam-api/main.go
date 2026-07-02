@@ -24,7 +24,7 @@ func main() {
 		panic(err)
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
-	srv := httpapi.NewServer(httpapi.Deps{Store: st, Redis: rdb, Limiter: ratelimit.NewLimiter(rdb)})
+	srv := httpapi.NewServer(httpapi.Deps{Store: st, Redis: rdb, Limiter: ratelimit.NewLimiter(rdb), VAPIDPublic: cfg.VAPIDPublic})
 	obs.Logger().Info("iam-api listening", "addr", ":8080")
 	http.ListenAndServe(":8080", srv)
 }

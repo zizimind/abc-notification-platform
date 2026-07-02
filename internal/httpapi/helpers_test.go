@@ -19,3 +19,7 @@ func newTestServer(t *testing.T) http.Handler {
 	}
 	return NewServer(Deps{Store: st, Redis: rdb, Limiter: ratelimit.NewLimiter(rdb)})
 }
+
+func testRedis(t *testing.T) *redis.Client {
+	return redis.NewClient(&redis.Options{Addr: "localhost:6379"})
+}
