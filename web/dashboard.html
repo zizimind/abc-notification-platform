@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ABC Notify — Engagement</title></head>
+<body style="font-family:sans-serif;max-width:520px;margin:3rem auto">
+  <h1>Engagement funnel</h1>
+  <label>Campaign ID <input id="cid" value="1"></label>
+  <button onclick="start()">Watch</button>
+  <pre id="funnel">—</pre>
+  <script>
+    let es;
+    function start() {
+      if (es) es.close();
+      const cid = document.getElementById('cid').value;
+      es = new EventSource('http://localhost:8090/v1/dashboard/stream?campaign_id=' + cid);
+      es.onmessage = (e) => {
+        const f = JSON.parse(e.data);
+        document.getElementById('funnel').textContent =
+          `sent:      ${f.sent}\ndelivered: ${f.delivered}\nopened:    ${f.opened}\nclicked:   ${f.clicked}`;
+      };
+    }
+  </script>
+</body>
+</html>
