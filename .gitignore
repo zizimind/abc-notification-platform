@@ -1,0 +1,46 @@
+# Secrets & credentials — never commit these
+*.pem
+*.key
+*.crt
+*.p12
+*.keystore
+*.env
+.env
+.env.*
+!.env.example
+secrets/
+**/secrets/
+*credentials*
+*.secret
+vapid_*.json
+service-account*.json
+*.tfvars
+
+# Go
+bin/
+*.exe
+*.test
+*.out
+vendor/
+
+# Node / SPA build
+node_modules/
+dist/
+build/
+
+# Docker / local data volumes
+data/
+pgdata/
+ch-data/
+redis-data/
+kafka-data/
+
+# Claude Code / superpowers process artifacts — not for the shared repo
+.claude/
+docs/superpowers/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.log
