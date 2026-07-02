@@ -39,6 +39,9 @@ kafka-data/
 .claude/
 docs/superpowers/
 
+# Local project brief — not for the repo
+project.txt
+
 # IDE / OS
 .idea/
 .vscode/
