@@ -4,8 +4,10 @@ package campaign
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/zeeshan/abc-notify/internal/messages"
 )
@@ -86,4 +88,19 @@ func (s *Store) Get(ctx context.Context, id int64) (Campaign, error) {
 	}
 	c.Priority = messages.Priority(priority)
 	return c, nil
+}
+
+// FindByProduct returns the id of the first campaign for a product, if any. Used
+// by the Welcome Trigger to locate its idempotent template campaign at startup.
+func (s *Store) FindByProduct(ctx context.Context, product string) (int64, bool, error) {
+	var id int64
+	err := s.pool.QueryRow(ctx,
+		`SELECT id FROM campaigns WHERE product=$1 ORDER BY id LIMIT 1`, product).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("campaign: find by product: %w", err)
+	}
+	return id, true, nil
 }
