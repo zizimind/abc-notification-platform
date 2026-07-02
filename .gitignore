@@ -47,3 +47,5 @@ project.txt
 .vscode/
 .DS_Store
 *.log
+# Deployment guide — kept local, not in the repo
+docs/DEPLOYMENT.md
