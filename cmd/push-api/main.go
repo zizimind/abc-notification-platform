@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/segmentio/kafka-go"
@@ -13,6 +12,7 @@ import (
 	"github.com/zeeshan/abc-notify/internal/obs"
 	"github.com/zeeshan/abc-notify/internal/publish"
 	"github.com/zeeshan/abc-notify/internal/ratelimit"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 type kafkaPublisher struct{ w *kafka.Writer }
@@ -26,7 +26,8 @@ func (k kafkaPublisher) Publish(ctx context.Context, ev messages.CampaignCreated
 }
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	if shutdown, err := obs.Init(ctx, "push-api", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)
@@ -38,6 +39,7 @@ func main() {
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
 	pub := kafkaPublisher{w: &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "campaign.created", AllowAutoTopicCreation: true}}
 	srv := publish.NewServer(publish.Deps{Store: st, Redis: rdb, Limiter: ratelimit.NewLimiter(rdb), Publisher: pub})
-	obs.Logger().Info("push-api listening", "addr", ":8081")
-	_ = http.ListenAndServe(":8081", srv)
+	if err := runtimex.ServeHTTP(ctx, "push-api", ":8081", srv); err != nil {
+		obs.Logger().Error("push-api stopped", "err", err)
+	}
 }

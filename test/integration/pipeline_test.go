@@ -20,8 +20,11 @@ func TestSignupPropagatesToClickHouse(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", email)
 	res, err := http.DefaultClient.Do(req)
-	if err != nil || res.StatusCode != 201 {
-		t.Fatalf("signup failed: err=%v code=%d", err, res.StatusCode)
+	if err != nil {
+		t.Fatalf("signup request failed (is iam-api on :8080?): %v", err)
+	}
+	if res.StatusCode != 201 {
+		t.Fatalf("signup: expected 201, got %d", res.StatusCode)
 	}
 	// The DB is seeded, so a country-wide count would pass trivially. Assert the
 	// *specific* new user propagates, which actually exercises the CDC pipeline.

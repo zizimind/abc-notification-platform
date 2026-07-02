@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -9,10 +8,12 @@ import (
 	"github.com/zeeshan/abc-notify/internal/config"
 	"github.com/zeeshan/abc-notify/internal/measure"
 	"github.com/zeeshan/abc-notify/internal/obs"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	if shutdown, err := obs.Init(ctx, "events-sink", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)

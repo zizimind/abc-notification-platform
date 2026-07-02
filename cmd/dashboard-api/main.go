@@ -1,17 +1,16 @@
 package main
 
 import (
-	"context"
-	"net/http"
-
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/zeeshan/abc-notify/internal/config"
 	"github.com/zeeshan/abc-notify/internal/dashboard"
 	"github.com/zeeshan/abc-notify/internal/obs"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	if shutdown, err := obs.Init(ctx, "dashboard-api", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)
@@ -21,6 +20,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	obs.Logger().Info("dashboard-api listening", "addr", ":8090")
-	http.ListenAndServe(":8090", dashboard.NewServer(conn))
+	if err := runtimex.ServeHTTP(ctx, "dashboard-api", ":8090", dashboard.NewServer(conn)); err != nil {
+		obs.Logger().Error("dashboard-api stopped", "err", err)
+	}
 }

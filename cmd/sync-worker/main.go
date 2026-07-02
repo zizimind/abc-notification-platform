@@ -1,18 +1,19 @@
 package main
 
 import (
-	"context"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 	"github.com/segmentio/kafka-go"
 	"github.com/zeeshan/abc-notify/internal/config"
 	"github.com/zeeshan/abc-notify/internal/obs"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 	syncpkg "github.com/zeeshan/abc-notify/internal/sync"
 )
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	shutdown, err := obs.Init(ctx, "sync-worker", cfg.OTelEndpoint)
 	if err == nil {

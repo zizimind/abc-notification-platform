@@ -11,10 +11,12 @@ import (
 	"github.com/zeeshan/abc-notify/internal/messages"
 	"github.com/zeeshan/abc-notify/internal/obs"
 	"github.com/zeeshan/abc-notify/internal/ratelimit"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	if shutdown, err := obs.Init(ctx, "email-worker", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)
@@ -23,9 +25,12 @@ func main() {
 	evWriter := &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "notification.events", AllowAutoTopicCreation: true}
 	dlq := &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "notif.email.dlq", AllowAutoTopicCreation: true}
 	w := &deliver.Worker{
-		Sender:     deliver.NewEmail(cfg.SMTPAddr, cfg.MailFrom, cfg.EventsBaseURL),
-		Shaper:     egress.NewShaper(ratelimit.NewLimiter(rdb), "email", cfg.QPS("email")),
-		Emit:       func(c context.Context, e messages.NotificationEvent) error { b, _ := e.Marshal(); return evWriter.WriteMessages(c, kafka.Message{Key: []byte(e.NID), Value: b}) },
+		Sender: deliver.NewEmail(cfg.SMTPAddr, cfg.MailFrom, cfg.EventsBaseURL),
+		Shaper: egress.NewShaper(ratelimit.NewLimiter(rdb), "email", cfg.QPS("email")),
+		Emit: func(c context.Context, e messages.NotificationEvent) error {
+			b, _ := e.Marshal()
+			return evWriter.WriteMessages(c, kafka.Message{Key: []byte(e.NID), Value: b})
+		},
 		DLQ:        func(c context.Context, b []byte) error { return dlq.WriteMessages(c, kafka.Message{Value: b}) },
 		MaxRetries: 3,
 	}

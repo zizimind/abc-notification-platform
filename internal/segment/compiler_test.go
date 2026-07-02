@@ -27,6 +27,7 @@ func TestCompile(t *testing.T) {
 		{name: "unknown field", in: `{"field":"password","op":"=","value":"x"}`, wantErr: true},
 		{name: "illegal op", in: `{"field":"country","op":"like","value":"A%"}`, wantErr: true},
 		{name: "injection in value is not interpolated", in: `{"field":"app_version","op":"=","value":"4.2'); DROP TABLE users_attr;--"}`, wantSQL: "app_version = ?"},
+		{name: "last_active_days maps to computed expr", in: `{"field":"last_active_days","op":"<","value":30}`, wantSQL: "dateDiff('day', last_active_at, now()) < ?"},
 		{name: "empty object", in: `{}`, wantErr: true},
 		{name: "empty and list", in: `{"and":[]}`, wantErr: true},
 	}

@@ -23,8 +23,11 @@ func TestPublishResolvesAndFansOut(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", "e2e-"+time.Now().Format(time.RFC3339Nano))
 	res, err := http.DefaultClient.Do(req)
-	if err != nil || res.StatusCode != 201 {
-		t.Fatalf("publish failed: err=%v code=%d", err, res.StatusCode)
+	if err != nil {
+		t.Fatalf("publish request failed (is push-api on :8081?): %v", err)
+	}
+	if res.StatusCode != 201 {
+		t.Fatalf("publish: expected 201, got %d", res.StatusCode)
 	}
 
 	// consume notif.push; expect at least one message within 30s

@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/segmentio/kafka-go"
 	"github.com/zeeshan/abc-notify/internal/config"
 	"github.com/zeeshan/abc-notify/internal/eventsapi"
 	"github.com/zeeshan/abc-notify/internal/obs"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 type kafkaProducer struct{ w *kafka.Writer }
@@ -17,13 +17,15 @@ func (k kafkaProducer) Publish(ctx context.Context, key string, value []byte) er
 }
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	if shutdown, err := obs.Init(ctx, "events-api", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)
 	}
 	w := &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "notification.events", AllowAutoTopicCreation: true}
 	srv := eventsapi.NewServer(kafkaProducer{w: w})
-	obs.Logger().Info("events-api listening", "addr", ":8085")
-	http.ListenAndServe(":8085", srv)
+	if err := runtimex.ServeHTTP(ctx, "events-api", ":8085", srv); err != nil {
+		obs.Logger().Error("events-api stopped", "err", err)
+	}
 }

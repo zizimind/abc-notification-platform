@@ -43,10 +43,13 @@ func ops(names ...string) map[string]struct{} {
 // each product-facing field to its ClickHouse column in the users_attr table.
 func DefaultRegistry() Registry {
 	return Registry{fields: map[string]Field{
-		"product":          {Column: "products", Ops: ops("has"), Kind: KindString},
-		"country":          {Column: "country", Ops: ops("in", "="), Kind: KindStringSlice},
-		"app_version":      {Column: "app_version", Ops: ops(">=", ">", "="), Kind: KindString},
-		"last_active_days": {Column: "last_active_days", Ops: ops("<", "<="), Kind: KindNumber},
+		"product":     {Column: "products", Ops: ops("has"), Kind: KindString},
+		"country":     {Column: "country", Ops: ops("in", "="), Kind: KindStringSlice},
+		"app_version": {Column: "app_version", Ops: ops(">=", ">", "="), Kind: KindString},
+		// last_active_days maps to a computed expression: there is no such column,
+		// only last_active_at. The Column value is trusted SQL text (never user
+		// input), so a derived expression here is injection-safe.
+		"last_active_days": {Column: "dateDiff('day', last_active_at, now())", Ops: ops("<", "<="), Kind: KindNumber},
 		"engagement":       {Column: "engagement", Ops: ops(">", ">="), Kind: KindNumber},
 	}}
 }

@@ -13,11 +13,13 @@ import (
 	"github.com/zeeshan/abc-notify/internal/messages"
 	"github.com/zeeshan/abc-notify/internal/obs"
 	"github.com/zeeshan/abc-notify/internal/ratelimit"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 	"github.com/zeeshan/abc-notify/internal/sse"
 )
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	if shutdown, err := obs.Init(ctx, "live-worker", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)
@@ -45,6 +47,7 @@ func main() {
 		return "user:" + req.URL.Query().Get("user_id")
 	}))
 	r.Handle("/metrics", obs.MetricsHandler())
-	obs.Logger().Info("live-worker listening", "addr", ":8082")
-	http.ListenAndServe(":8082", r)
+	if err := runtimex.ServeHTTP(ctx, "live-worker", ":8082", r); err != nil {
+		obs.Logger().Error("live-worker stopped", "err", err)
+	}
 }

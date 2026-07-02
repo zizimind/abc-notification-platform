@@ -11,10 +11,12 @@ import (
 	"github.com/zeeshan/abc-notify/internal/messages"
 	"github.com/zeeshan/abc-notify/internal/obs"
 	"github.com/zeeshan/abc-notify/internal/ratelimit"
+	"github.com/zeeshan/abc-notify/internal/runtimex"
 )
 
 func main() {
-	ctx := context.Background()
+	ctx, stop := runtimex.SignalContext()
+	defer stop()
 	cfg, _ := config.Load()
 	if shutdown, err := obs.Init(ctx, "push-worker", cfg.OTelEndpoint); err == nil {
 		defer shutdown(ctx)
