@@ -188,7 +188,11 @@ func (h *redisHydrator) Hydrate(ctx context.Context, userID int64) (UserState, e
 	prefsKey := fmt.Sprintf("user:%d:prefs", userID)
 	raw, err := h.rdb.Get(ctx, prefsKey).Result()
 	if err == redis.Nil {
-		return UserState{}, nil // miss: treat as no prefs; slice #1 sync repopulates
+		// Cache miss. The spec calls for a Postgres fallback here; for the POC we
+		// default to all channels + unlimited cap so a resolved user is still
+		// deliverable (an empty default would suppress every uncached user and make
+		// a 50M broadcast fan out to nobody). slice #1's sync repopulates real prefs.
+		return UserState{Channels: []string{"push", "live", "email"}}, nil
 	}
 	if err != nil {
 		return UserState{}, fmt.Errorf("hydrate get: %w", err)

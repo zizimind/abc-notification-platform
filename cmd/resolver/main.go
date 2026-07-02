@@ -53,7 +53,7 @@ func main() {
 		obs.Logger().Error("resolver: clickhouse init", "err", err)
 		os.Exit(1)
 	}
-	sink := kafkaSink{w: &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "notifications"}}
+	sink := kafkaSink{w: &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "notifications", AllowAutoTopicCreation: true}}
 	r := kafka.NewReader(kafka.ReaderConfig{Brokers: cfg.KafkaBrokers, Topic: "campaign.created", GroupID: "resolver"})
 	defer r.Close()
 
