@@ -67,8 +67,7 @@ Full reference: [`api/openapi.yaml`](api/openapi.yaml) (rendered at http://local
    ClickHouse funnel and a Redis per-notification status; the dashboard streams the live funnel
    over SSE.
 
-Architecture and rationale: [`docs/adr/`](docs/adr/) · Deploying the public demo:
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Architecture and rationale: [`docs/adr/`](docs/adr/).
 
 ---
 
