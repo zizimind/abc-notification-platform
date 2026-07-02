@@ -36,7 +36,7 @@ func main() {
 		panic(err)
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
-	pub := kafkaPublisher{w: &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "campaign.created"}}
+	pub := kafkaPublisher{w: &kafka.Writer{Addr: kafka.TCP(cfg.KafkaBrokers...), Topic: "campaign.created", AllowAutoTopicCreation: true}}
 	srv := publish.NewServer(publish.Deps{Store: st, Redis: rdb, Limiter: ratelimit.NewLimiter(rdb), Publisher: pub})
 	obs.Logger().Info("push-api listening", "addr", ":8081")
 	_ = http.ListenAndServe(":8081", srv)

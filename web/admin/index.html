@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ABC Broadcaster — Publish</title></head>
+<body style="font-family:sans-serif;max-width:520px;margin:2rem auto">
+  <h1>ABC Broadcaster — Publish content</h1>
+  <label>Product <select id="product"><option>iview</option><option>news</option><option>sport</option></select></label><br><br>
+  <label>Title <input id="title" value="New episode: Bluey S3E12" style="width:100%"></label><br><br>
+  <label>Priority <select id="priority"><option>normal</option><option>high</option></select></label><br><br>
+  <fieldset><legend>Channels</legend>
+    <label><input type="checkbox" class="ch" value="push" checked> push</label>
+    <label><input type="checkbox" class="ch" value="live" checked> live</label>
+    <label><input type="checkbox" class="ch" value="email"> email</label>
+  </fieldset>
+  <fieldset><legend>Segment</legend>
+    <label>Product has <input id="segProduct" value="iview"></label><br>
+    <label>Country in (comma) <input id="segCountry" value="AU,NZ"></label><br>
+    <label>App version &gt;= <input id="segApp" value="4.2"></label>
+  </fieldset>
+  <button id="go">Publish</button>
+  <pre id="out"></pre>
+  <script src="admin.js"></script>
+</body>
+</html>
