@@ -1,0 +1,17 @@
+import http from 'k6/http';
+import { check } from 'k6';
+export const options = {
+  stages: [
+    { duration: '30s', target: 50 },
+    { duration: '1m', target: 200 },
+    { duration: '30s', target: 0 },
+  ],
+  thresholds: { http_req_duration: ['p(95)<500'] },
+};
+export default function () {
+  const id = `${__VU}-${__ITER}-${Date.now()}`;
+  const res = http.post('http://localhost:8080/v1/signup',
+    JSON.stringify({ email: `s${id}@abc.net.au`, password: 'pw', country: 'AU', products: ['iview'] }),
+    { headers: { 'Content-Type': 'application/json', 'Idempotency-Key': id } });
+  check(res, { 'created or limited': r => r.status === 201 || r.status === 429 });
+}
