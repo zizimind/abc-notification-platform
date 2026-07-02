@@ -19,8 +19,9 @@ const (
 type UserState struct {
 	Channels         []string // user's preferred channels
 	QuietHoursActive bool
-	FreqCount        int // sends already made in the rolling window
-	FreqCap          int // user's cap; <=0 means unlimited
+	WakeUnix         int64 // epoch when quiet hours end; used only when deferring
+	FreqCount        int   // sends already made in the rolling window
+	FreqCap          int   // user's cap; <=0 means unlimited
 	DedupHit         bool
 }
 
