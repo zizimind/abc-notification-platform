@@ -69,3 +69,38 @@ go test ./... -race
 go test ./test/integration/ -run TestPublishResolvesAndFansOut -v
 k6 run test/k6/publish_stress.js
 ```
+
+## Deliver & Measure (spec #3)
+
+### One-time setup
+```bash
+go run ./cmd/vapid-keygen            # export VAPID_PRIVATE / VAPID_PUBLIC
+docker compose up -d mailhog
+docker compose cp migrations/clickhouse_notification_events.sql clickhouse:/tmp/ne.sql
+docker compose exec -T clickhouse clickhouse-client --queries-file /tmp/ne.sql
+docker compose cp migrations/0003_devices_push_uniq.up.sql postgres:/tmp/3.sql
+docker compose exec -T postgres psql -U abc -d notify -f /tmp/3.sql
+```
+
+### Run the delivery + measurement plane
+```bash
+go run ./cmd/events-api &      # :8085  (open/click ingest)
+go run ./cmd/events-sink &     #        (notification.events -> ClickHouse + Redis)
+go run ./cmd/dashboard-api &   # :8090  (SSE funnel)
+go run ./cmd/push-worker &     # real Web Push
+go run ./cmd/email-worker &    # -> Mailhog (http://localhost:8025)
+go run ./cmd/live-worker &     # :8082  SSE live feed
+go run ./cmd/mobile-worker & go run ./cmd/sms-worker &   # simulated
+```
+
+### Demo
+- Open `web/` (`cd web && python3 -m http.server 5173`), sign up, click **Enable push**, then publish/welcome (spec #2) → a real OS notification appears.
+- Watch the funnel: open `web/dashboard.html`, enter the campaign id.
+- Email: view messages at http://localhost:8025.
+
+### Tests
+```bash
+go test ./...
+go test ./test/integration/ -run TestDeliverToFunnel -v
+k6 run test/k6/events.js
+```
