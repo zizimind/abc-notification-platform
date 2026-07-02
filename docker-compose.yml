@@ -11,6 +11,9 @@ services:
   redis:
     image: redis:7
     ports: ["6379:6379"]
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports: ["1025:1025", "8025:8025"]   # 1025 SMTP, 8025 web/API
   clickhouse:
     image: clickhouse/clickhouse-server:24.3
     ports: ["8123:8123", "9000:9000"]
