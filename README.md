@@ -145,6 +145,9 @@ test/           integration tests + k6 load scripts
 docs/           architecture decision records + deployment guide
 ```
 
+Full system design: [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md).
+
+
 ## License
 
 Demo / educational use.
