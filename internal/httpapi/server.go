@@ -17,6 +17,7 @@ type Deps struct {
 	Redis       *redis.Client
 	Limiter     *ratelimit.Limiter
 	VAPIDPublic string
+	Notifier    Notifier // optional; enables POST /v1/push/test
 }
 
 func NewServer(d Deps) http.Handler {
@@ -41,5 +42,6 @@ func NewServer(d Deps) http.Handler {
 	r.With(idem).Post("/v1/signup", signupHandler(d))
 	r.Post("/v1/push/subscribe", pushSubscribeHandler(d))
 	r.Get("/v1/push/vapid-public-key", vapidPublicKeyHandler(d))
+	r.Post("/v1/push/test", pushTestHandler(d))
 	return r
 }
